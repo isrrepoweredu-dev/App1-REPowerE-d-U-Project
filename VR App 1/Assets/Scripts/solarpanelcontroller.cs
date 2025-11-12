@@ -5,62 +5,107 @@ using UnityEngine.XR;
 
 public class solarpanelcontroller : MonoBehaviour
 {
-    // Actual X-axis values that match visual tilt
-    public float[] tiltAngles = { -120.742f, -110.064f, -90f, -81.103f };
-    private int tiltIndex = 0;
+    [Header("References")]
+    public Transform tiltParent; // The parent that tilts on X
 
-    public float rotationStep = 15f;
+    [Header("Tilt Settings")]
+    public float tiltStep = 2f;       // Degrees per button press
+    public float tiltMin = -30f;      // Max downward tilt
+    public float tiltMax = 0f;        // Max upward tilt
 
-    private bool prevRightPrimary = false;
-    private bool prevRightSecondary = false;
+    [Header("Rotation Settings")]
+    public float rotationSensitivity = 1.5f; // Sensitivity multiplier for waving
+    public XRNode controllerNode = XRNode.RightHand;
+
+    private bool prevPrimaryButton = false;   // A / X
+    private bool prevSecondaryButton = false; // B / Y
+    private bool isGripping = false;
+
+    private Quaternion lastControllerRotation;
+    private bool hasLastRotation = false;
 
     void Update()
     {
-        var rightHand = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-        if (!rightHand.isValid) return;
-
-        // A / X = tilt
-        bool rightPrimary = rightHand.TryGetFeatureValue(CommonUsages.primaryButton, out bool primaryValue) && primaryValue;
-        if (rightPrimary && !prevRightPrimary)
+        if (tiltParent == null)
         {
-            CycleTiltAngle();
+            Debug.LogWarning("tiltParent not assigned!");
+            return;
         }
-        prevRightPrimary = rightPrimary;
 
-        // B / Y = rotate Z
-        bool rightSecondary = rightHand.TryGetFeatureValue(CommonUsages.secondaryButton, out bool secondaryValue) && secondaryValue;
-        if (rightSecondary && !prevRightSecondary)
+        InputDevice controller = InputDevices.GetDeviceAtXRNode(controllerNode);
+        if (!controller.isValid) return;
+
+        // Check if grip is held
+        isGripping = controller.TryGetFeatureValue(CommonUsages.gripButton, out bool gripPressed) && gripPressed;
+
+        // Only allow waving to rotate if grip is held
+        if (isGripping)
         {
-            RotatePanel();
+            if (controller.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion currentRot))
+            {
+                if (hasLastRotation)
+                {
+                    Quaternion delta = currentRot * Quaternion.Inverse(lastControllerRotation);
+                    float deltaYaw = delta.eulerAngles.z;
+
+                    // Normalize angle to [-180, 180]
+                    if (deltaYaw > 180f) deltaYaw -= 360f;
+
+                    // Apply to Z-axis of the panel (local)
+                    transform.Rotate(0f, 0f, deltaYaw * rotationSensitivity);
+                }
+
+                lastControllerRotation = currentRot;
+                hasLastRotation = true;
+            }
         }
-        prevRightSecondary = rightSecondary;
+        else
+        {
+            hasLastRotation = false; // Reset rotation tracking when grip released
+        }
+
+        // Button input
+        bool primaryButton = controller.TryGetFeatureValue(CommonUsages.primaryButton, out bool pVal) && pVal;
+        bool secondaryButton = controller.TryGetFeatureValue(CommonUsages.secondaryButton, out bool sVal) && sVal;
+
+        // A / X → Lower angle (more negative X)
+        if (primaryButton && !prevPrimaryButton)
+        {
+            AdjustTilt(-tiltStep);
+        }
+
+        // B / Y → Raise angle (closer to 0)
+        if (secondaryButton && !prevSecondaryButton)
+        {
+            AdjustTilt(tiltStep);
+        }
+
+        prevPrimaryButton = primaryButton;
+        prevSecondaryButton = secondaryButton;
     }
 
-    void CycleTiltAngle()
+    void AdjustTilt(float delta)
     {
-        tiltIndex = (tiltIndex + 1) % tiltAngles.Length;
-        float tiltX = tiltAngles[tiltIndex];
+        Vector3 currentEuler = tiltParent.localEulerAngles;
 
-        Vector3 currentEuler = transform.localEulerAngles;
-        transform.localRotation = Quaternion.Euler(tiltX, 0f, currentEuler.z);
+        float currentX = NormalizeAngle(currentEuler.x);
+        float newX = Mathf.Clamp(currentX + delta, tiltMin, tiltMax);
 
-        Debug.Log($"Tilt set to: {tiltX}° (real-world value), Z stays at {currentEuler.z}°");
+        tiltParent.localRotation = Quaternion.Euler(newX, currentEuler.y, currentEuler.z);
+        Debug.Log($"Tilt adjusted to X = {newX}°");
     }
 
-    void RotatePanel()
+    float NormalizeAngle(float angle)
     {
-        Vector3 currentEuler = transform.localEulerAngles;
-        float newZ = currentEuler.z + rotationStep;
-        transform.localRotation = Quaternion.Euler(currentEuler.x, 0f, newZ);
-
-        Debug.Log($"Rotated panel Z to: {newZ}°");
+        if (angle > 180f) angle -= 360f;
+        return angle;
     }
 
 #if UNITY_EDITOR
     void OnDrawGizmosSelected()
     {
-        Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, 0.25f);
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawLine(transform.position, transform.position + transform.up * 0.3f);
     }
 #endif
 }
