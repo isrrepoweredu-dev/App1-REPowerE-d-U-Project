@@ -3151,6 +3151,38 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1247009862866ac43b72e00d9c265a05, type: 3}
+--- !u!1 &1155298359
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1155298360}
+  m_Layer: 0
+  m_Name: Zaxis
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1155298360
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1155298359}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -12.1, y: 3.61, z: -6.47107}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1692879867}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1162546664
 GameObject:
   m_ObjectHideFlags: 0
@@ -4550,14 +4582,14 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1692879866}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.26340497, y: -0, z: -0, w: 0.9646854}
-  m_LocalPosition: {x: -12.1, y: 3.61, z: -6.47107}
+  m_LocalRotation: {x: -0.20106275, y: -0, z: -0, w: 0.9795784}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1925336409}
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: -30.544, y: 0, z: 0}
+  m_Father: {fileID: 1155298360}
+  m_LocalEulerAnglesHint: {x: -23.198, y: 0, z: 0}
 --- !u!1 &1707686121
 GameObject:
   m_ObjectHideFlags: 0
@@ -5878,6 +5910,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   tiltParent: {fileID: 1692879867}
+  rotationParent: {fileID: 1155298360}
   tiltStep: 2
   tiltMin: -30
   tiltMax: 0
@@ -6655,4 +6688,4 @@ SceneRoots:
   - {fileID: 482745842}
   - {fileID: 922598437}
   - {fileID: 1170189607}
-  - {fileID: 1692879867}
+  - {fileID: 1155298360}

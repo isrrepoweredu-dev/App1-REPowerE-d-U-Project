@@ -6,19 +6,20 @@ using UnityEngine.XR;
 public class solarpanelcontroller : MonoBehaviour
 {
     [Header("References")]
-    public Transform tiltParent; // The parent that tilts on X
+    public Transform tiltParent;        // 🔁 X-axis tilt (SolarPV_Parent)
+    public Transform rotationParent;    // 🔁 Z-axis rotation (SolarPV_Grandparent)
 
     [Header("Tilt Settings")]
-    public float tiltStep = 2f;       // Degrees per button press
-    public float tiltMin = -30f;      // Max downward tilt
-    public float tiltMax = 0f;        // Max upward tilt
+    public float tiltStep = 2f;
+    public float tiltMin = -30f;
+    public float tiltMax = 0f;
 
     [Header("Rotation Settings")]
-    public float rotationSensitivity = 1.5f; // Sensitivity multiplier for waving
+    public float rotationSensitivity = 1.5f;
     public XRNode controllerNode = XRNode.RightHand;
 
-    private bool prevPrimaryButton = false;   // A / X
-    private bool prevSecondaryButton = false; // B / Y
+    private bool prevPrimaryButton = false;
+    private bool prevSecondaryButton = false;
     private bool isGripping = false;
 
     private Quaternion lastControllerRotation;
@@ -26,19 +27,18 @@ public class solarpanelcontroller : MonoBehaviour
 
     void Update()
     {
-        if (tiltParent == null)
+        if (tiltParent == null || rotationParent == null)
         {
-            Debug.LogWarning("tiltParent not assigned!");
+            Debug.LogWarning("Please assign both tiltParent and rotationParent.");
             return;
         }
 
         InputDevice controller = InputDevices.GetDeviceAtXRNode(controllerNode);
         if (!controller.isValid) return;
 
-        // Check if grip is held
+        // 🔒 Only rotate Z if grip held
         isGripping = controller.TryGetFeatureValue(CommonUsages.gripButton, out bool gripPressed) && gripPressed;
 
-        // Only allow waving to rotate if grip is held
         if (isGripping)
         {
             if (controller.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion currentRot))
@@ -47,12 +47,10 @@ public class solarpanelcontroller : MonoBehaviour
                 {
                     Quaternion delta = currentRot * Quaternion.Inverse(lastControllerRotation);
                     float deltaYaw = delta.eulerAngles.z;
-
-                    // Normalize angle to [-180, 180]
                     if (deltaYaw > 180f) deltaYaw -= 360f;
 
-                    // Apply to Z-axis of the panel (local)
-                    transform.Rotate(0f, 0f, deltaYaw * rotationSensitivity);
+                    // 🌀 Apply Z rotation to the grandparent
+                    rotationParent.Rotate(0f, 0f, deltaYaw * rotationSensitivity);
                 }
 
                 lastControllerRotation = currentRot;
@@ -61,20 +59,18 @@ public class solarpanelcontroller : MonoBehaviour
         }
         else
         {
-            hasLastRotation = false; // Reset rotation tracking when grip released
+            hasLastRotation = false;
         }
 
-        // Button input
+        // 🎮 Button inputs for tilt
         bool primaryButton = controller.TryGetFeatureValue(CommonUsages.primaryButton, out bool pVal) && pVal;
         bool secondaryButton = controller.TryGetFeatureValue(CommonUsages.secondaryButton, out bool sVal) && sVal;
 
-        // A / X → Lower angle (more negative X)
         if (primaryButton && !prevPrimaryButton)
         {
             AdjustTilt(-tiltStep);
         }
 
-        // B / Y → Raise angle (closer to 0)
         if (secondaryButton && !prevSecondaryButton)
         {
             AdjustTilt(tiltStep);
@@ -87,7 +83,6 @@ public class solarpanelcontroller : MonoBehaviour
     void AdjustTilt(float delta)
     {
         Vector3 currentEuler = tiltParent.localEulerAngles;
-
         float currentX = NormalizeAngle(currentEuler.x);
         float newX = Mathf.Clamp(currentX + delta, tiltMin, tiltMax);
 
