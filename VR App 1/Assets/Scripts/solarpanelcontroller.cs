@@ -7,7 +7,7 @@ public class solarpanelcontroller : MonoBehaviour
 {
     [Header("References")]
     public Transform tiltParent;        // 🔁 X-axis tilt (SolarPV_Parent)
-    public Transform rotationParent;    // 🔁 Z-axis rotation (SolarPV_Grandparent)
+    public Transform rotationParent;    // 🔁 Y-axis rotation (SolarPV_Grandparent)
 
     [Header("Tilt Settings")]
     public float tiltStep = 2f;
@@ -36,7 +36,7 @@ public class solarpanelcontroller : MonoBehaviour
         InputDevice controller = InputDevices.GetDeviceAtXRNode(controllerNode);
         if (!controller.isValid) return;
 
-        // 🔒 Only rotate Z if grip held
+        // 🔒 Only rotate Y if grip is held
         isGripping = controller.TryGetFeatureValue(CommonUsages.gripButton, out bool gripPressed) && gripPressed;
 
         if (isGripping)
@@ -46,11 +46,11 @@ public class solarpanelcontroller : MonoBehaviour
                 if (hasLastRotation)
                 {
                     Quaternion delta = currentRot * Quaternion.Inverse(lastControllerRotation);
-                    float deltaYaw = delta.eulerAngles.z;
+                    float deltaYaw = delta.eulerAngles.y;
                     if (deltaYaw > 180f) deltaYaw -= 360f;
 
-                    // 🌀 Apply Z rotation to the grandparent
-                    rotationParent.Rotate(0f, 0f, deltaYaw * rotationSensitivity);
+                    // ✅ Apply Y rotation to the rotationParent (grandparent)
+                    rotationParent.Rotate(0f, deltaYaw * rotationSensitivity, 0f);
                 }
 
                 lastControllerRotation = currentRot;
