@@ -7,8 +7,9 @@ using UnityEngine.UI;
 public class solarpanelcontroller : MonoBehaviour
 {
     [Header("References")]
-    public Transform tiltParent;        // 🔁 X-axis tilt (SolarPV_Parent)
-    public Transform rotationParent;    // 🔁 Y-axis rotation (SolarPV_Grandparent)
+    public Transform tiltParent;
+    public Transform rotationParent;
+    public Transform southTransform; // Referência para direção sul
 
     [Header("Tilt Settings")]
     public float[] allowedTilts = new float[] { 0f, -10f, -20f, -30f };
@@ -21,6 +22,7 @@ public class solarpanelcontroller : MonoBehaviour
     private bool prevPrimaryButton = false;
     private bool prevSecondaryButton = false;
     private bool isGripping = false;
+    private bool isLocked = false; // 🚧 NOVO: bloquear movimento
 
     private Quaternion lastControllerRotation;
     private bool hasLastRotation = false;
@@ -28,11 +30,22 @@ public class solarpanelcontroller : MonoBehaviour
     [Header("UI Feedback")]
     public Image upArrowImage;
     public Image downArrowImage;
-    public Text angleDisplayText; // Use TMP_Text if using TextMeshPro
+    public Text angleDisplayText;
     public float inactiveAlpha = 0.4f;
+
+    [Header("Confirmation UI")]
+    public Button concludeButton;
+    public Image[] orientationStars; // 3 imagens
+    public Image[] tiltStars;        // 3 imagens
+    public GameObject starPanel;     // Painel que contém as estrelas
 
     void Start()
     {
+        if (starPanel != null) starPanel.SetActive(false);
+
+        if (concludeButton != null)
+            concludeButton.onClick.AddListener(ConfirmInstallation);
+
         if (tiltParent != null && allowedTilts.Length > 0)
         {
             float currentX = NormalizeAngle(tiltParent.localEulerAngles.x);
@@ -51,22 +64,19 @@ public class solarpanelcontroller : MonoBehaviour
 
             tiltIndex = closestIdx;
             ApplyTilt();
-            UpdateUIFeedback(0); // Update UI with starting value
+            UpdateUIFeedback(0);
         }
     }
 
     void Update()
     {
-        if (tiltParent == null || rotationParent == null)
-        {
-            Debug.LogWarning("Please assign both tiltParent and rotationParent.");
-            return;
-        }
+        if (isLocked) return; // 🚧 Se estiver bloqueado, não pode mover
+
+        if (tiltParent == null || rotationParent == null) return;
 
         InputDevice controller = InputDevices.GetDeviceAtXRNode(controllerNode);
         if (!controller.isValid) return;
 
-        // 🔒 Only rotate Y if grip is held
         isGripping = controller.TryGetFeatureValue(CommonUsages.gripButton, out bool gripPressed) && gripPressed;
 
         if (isGripping)
@@ -90,20 +100,12 @@ public class solarpanelcontroller : MonoBehaviour
             hasLastRotation = false;
         }
 
-        // 🔼🔽 Tilt button inputs
         bool primaryButton = controller.TryGetFeatureValue(CommonUsages.primaryButton, out bool pVal) && pVal;
         bool secondaryButton = controller.TryGetFeatureValue(CommonUsages.secondaryButton, out bool sVal) && sVal;
 
-        if (primaryButton && !prevPrimaryButton)
-        {
-            ChangeTilt(+1);
-        }
-        if (secondaryButton && !prevSecondaryButton)
-        {
-            ChangeTilt(-1);
-        }
+        if (primaryButton && !prevPrimaryButton) ChangeTilt(+1);
+        if (secondaryButton && !prevSecondaryButton) ChangeTilt(-1);
 
-        // 🖼 UI feedback based on button press
         UpdateUIFeedback(primaryButton ? 1 : (secondaryButton ? -1 : 0));
 
         prevPrimaryButton = primaryButton;
@@ -121,27 +123,14 @@ public class solarpanelcontroller : MonoBehaviour
         Vector3 currentEuler = tiltParent.localEulerAngles;
         float targetX = allowedTilts[tiltIndex];
         tiltParent.localRotation = Quaternion.Euler(targetX, currentEuler.y, currentEuler.z);
-        Debug.Log($"Tilt set to X = {targetX}°");
 
-        // Update UI
         if (angleDisplayText != null)
-            if(targetX == -30f)
-            {
-                angleDisplayText.text = $"0º";
-            }
-            else if (targetX == -20f)
-            {
-                angleDisplayText.text = $"10º";
-            }
-            else if (targetX == -10f)
-            {
-                angleDisplayText.text = $"20º";
-            }
-            else if (targetX == 0f)
-            {
-                angleDisplayText.text = $"30º";
-            }
-
+        {
+            if (targetX == -30f) angleDisplayText.text = "0º";
+            else if (targetX == -20f) angleDisplayText.text = "10º";
+            else if (targetX == -10f) angleDisplayText.text = "20º";
+            else if (targetX == 0f) angleDisplayText.text = "30º";
+        }
     }
 
     void UpdateUIFeedback(int direction)
@@ -151,24 +140,43 @@ public class solarpanelcontroller : MonoBehaviour
         Color up = upArrowImage.color;
         Color down = downArrowImage.color;
 
-        if (direction > 0) // Going up
-        {
-            up.a = 1f;
-            down.a = inactiveAlpha;
-        }
-        else if (direction < 0) // Going down
-        {
-            up.a = inactiveAlpha;
-            down.a = 1f;
-        }
-        else // No input
-        {
-            up.a = 1f;
-            down.a = 1f;
-        }
+        up.a = direction > 0 ? 1f : inactiveAlpha;
+        down.a = direction < 0 ? 1f : inactiveAlpha;
 
         upArrowImage.color = up;
         downArrowImage.color = down;
+    }
+
+    public void ConfirmInstallation()
+    {
+        isLocked = true;
+        if (starPanel != null) starPanel.SetActive(true);
+        ShowOrientationStars();
+        ShowTiltStars();
+    }
+
+    void ShowOrientationStars()
+    {
+        float angleToSouth = Vector3.Angle(rotationParent.forward, southTransform.forward);
+        int stars = angleToSouth < 30f ? 3 : (angleToSouth < 60f ? 2 : (angleToSouth < 120f ? 1 : 0));
+        ApplyStarDisplay(orientationStars, stars);
+    }
+
+    void ShowTiltStars()
+    {
+        float currentTilt = allowedTilts[tiltIndex];
+        int stars = currentTilt == 0f ? 3 : (currentTilt == -10f ? 2 : (currentTilt == -20f ? 1 : 0));
+        ApplyStarDisplay(tiltStars, stars);
+    }
+
+    void ApplyStarDisplay(Image[] starsArray, int starsOn)
+    {
+        for (int i = 0; i < starsArray.Length; i++)
+        {
+            Color color = starsArray[i].color;
+            color.a = (i < starsOn) ? 1f : 0.2f;
+            starsArray[i].color = color;
+        }
     }
 
     float NormalizeAngle(float angle)
@@ -176,12 +184,4 @@ public class solarpanelcontroller : MonoBehaviour
         if (angle > 180f) angle -= 360f;
         return angle;
     }
-
-#if UNITY_EDITOR
-    void OnDrawGizmosSelected()
-    {
-        Gizmos.color = Color.cyan;
-        Gizmos.DrawLine(transform.position, transform.position + transform.up * 0.3f);
-    }
-#endif
 }
