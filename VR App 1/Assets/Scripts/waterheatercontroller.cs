@@ -100,6 +100,38 @@ public class waterheatercontroller : MonoBehaviour
         }
     }
 
+    public void RestartInstallation()
+    {
+        // Unlock rotation
+        isLocked = false;
+
+        // Reset controller rotation tracking
+        hasLastRotation = false;
+
+        // Reset grip state
+        isGripping = false;
+
+        // Hide stars panel
+        if (starPanel != null)
+            starPanel.SetActive(false);
+
+        // Reset stars
+        ResetStars(orientationStars);
+    }
+
+    void ResetStars(Image[] starsArray)
+    {
+        if (starsArray == null) return;
+
+        foreach (Image star in starsArray)
+        {
+            Color color = star.color;
+            color.a = 0.2f;
+            star.color = color;
+        }
+    }
+
+
 #if UNITY_EDITOR
     private void OnDrawGizmosSelected()
     {
@@ -108,3 +140,5 @@ public class waterheatercontroller : MonoBehaviour
     }
 #endif
 }
+
+

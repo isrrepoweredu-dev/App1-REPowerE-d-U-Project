@@ -184,4 +184,37 @@ public class solarpanelcontroller : MonoBehaviour
         if (angle > 180f) angle -= 360f;
         return angle;
     }
+
+
+    public void RestartInstallation()
+    {
+
+
+        isLocked = false;
+
+        // Reset controller states
+        prevPrimaryButton = false;
+        prevSecondaryButton = false;
+        isGripping = false;
+        hasLastRotation = false;
+
+        if (starPanel != null)
+            starPanel.SetActive(false);
+
+        ResetStars(orientationStars);
+        ResetStars(tiltStars);
+    }
+
+
+    void ResetStars(Image[] starsArray)
+    {
+        if (starsArray == null) return;
+
+        foreach (Image star in starsArray)
+        {
+            Color color = star.color;
+            color.a = 0.2f;
+            star.color = color;
+        }
+    }
 }
